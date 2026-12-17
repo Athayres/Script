@@ -8,8 +8,14 @@
 #  A ISO e escolhida na hora (busca no HD ou janela yad).
 # ====================================================================
 
+# Aberto sem terminal: abre um xterm e so fecha depois do ENTER
+if [ "${VHD_INNER:-}" != "1" ] && [ ! -t 0 ]; then
+    export DISPLAY="${DISPLAY:-:0.0}"
+    exec xterm -fa Monospace -fs 12 -e bash -c 'bash "$0" "$@"; echo; read -r -p "Pressione ENTER para fechar..."' "$(readlink -f "$0")" "$@"
+fi
+
 if [ "$EUID" -ne 0 ]; then
-    exec sudo "$0" "$@"
+    exec sudo bash "$0" "$@"
 fi
 
 TOOLS=/userdata/system/vhdtools
@@ -24,10 +30,8 @@ if [ "${VHD_INNER:-}" != "1" ]; then
     BASE="$(findmnt -n -o TARGET -T "$SELF")"
     [ -d /media/Ventoy-Boot ] && BASE=/media/Ventoy-Boot
 
-    echo "  [1] Criar um VHDX novo"
-    echo "  [2] Finalizar VHDX (depois que aparecer o erro no 1o boot)"
-    read -r -p "Digite 1 ou 2: " ACAO
-    if [ "$ACAO" = "2" ]; then
+    # So para emergencia: bash este_script.sh --corrigir
+    if [ "$1" = "--corrigir" ]; then
         cat > /tmp/arrumar_vhd.sh <<'FIM_ARRUMAR'
 #!/bin/bash
 # ArrumarVHD.sh - versao Batocera do ArrumarVHD.bat
@@ -305,8 +309,8 @@ VHD_PATH="$OUT_DIR/$VHD_NAME"
 
 read -r -p "Tamanho em GB (Enter para 40 GB): " TAMANHO_GB
 [ -z "$TAMANHO_GB" ] && TAMANHO_GB=40
-if ! [[ "$TAMANHO_GB" =~ ^[0-9]+$ ]] || [ "$TAMANHO_GB" -lt 20 ]; then
-    echo "[ERRO] Use um numero de GB igual ou maior que 20."; exit 1
+if ! [[ "$TAMANHO_GB" =~ ^[0-9]+$ ]] || [ "$TAMANHO_GB" -lt 12 ]; then
+    echo "[ERRO] Use um numero de GB igual ou maior que 12."; exit 1
 fi
 
 echo

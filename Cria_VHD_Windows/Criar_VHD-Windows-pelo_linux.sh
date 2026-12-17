@@ -5,9 +5,28 @@
 #  wimlib (wimlib-imagex), gdisk (sgdisk), dosfstools, ntfs-3g (mkfs.ntfs)
 # ====================================================================
 
+SELF="$(readlink -f "$0")"
+
+pausa() {
+    echo
+    read -r -p "Pressione ENTER para fechar..." _
+}
+
+# Aberto com clique (sem terminal): reabre dentro de um terminal
+if [ ! -t 0 ]; then
+    command -v gnome-terminal >/dev/null && exec gnome-terminal -- bash "$SELF" "$@"
+    command -v mate-terminal  >/dev/null && exec mate-terminal -x bash "$SELF" "$@"
+    command -v xfce4-terminal >/dev/null && exec xfce4-terminal -x bash "$SELF" "$@"
+    command -v xterm          >/dev/null && exec xterm -e bash "$SELF" "$@"
+    command -v notify-send    >/dev/null && notify-send "CriarVHD" "Nenhum terminal encontrado."
+    exit 1
+fi
+
 # Precisa ser root (nbd, mount, mkfs)
 if [ "$EUID" -ne 0 ]; then
-    exec sudo "$0" "$@"
+    echo "Digite sua senha para continuar."
+    sudo -v || { echo "[ERRO] Sem permissao de administrador."; pausa; exit 1; }
+    exec sudo bash "$SELF" "$@"
 fi
 
 ROOT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -17,6 +36,12 @@ ESP_MNT=""
 NBD=""
 VHD_PATH=""
 ISO_EXTRACT=""
+
+# Sem ISO na pasta do script? Usa a raiz do HD (Ventoy)
+if ! ls "$ROOT_DIR"/*.[iI][sS][oO] >/dev/null 2>&1; then
+    RAIZ="$(findmnt -n -o TARGET -T "$ROOT_DIR")"
+    [ -n "$RAIZ" ] && [ "$RAIZ" != "/" ] && ROOT_DIR="$RAIZ"
+fi
 
 echo "===================================================================="
 echo "  INSTALADOR UNIVERSAL DE WINDOWS EM VHDX (LINUX)"
@@ -38,7 +63,7 @@ cleanup() {
     [ -n "$ISO_EXTRACT" ] && rm -rf "$ISO_EXTRACT"
     [ -n "$WORK" ] && rm -rf "$WORK"
 }
-trap cleanup EXIT
+trap 'cleanup; pausa' EXIT
 
 erro() {
     echo "[ERRO] $*"
@@ -52,23 +77,37 @@ erro() {
 # ------------------------------------------------------------------
 #  Dependencias
 # ------------------------------------------------------------------
-FALTA=""
-for cmd in qemu-img qemu-nbd wimlib-imagex sgdisk sfdisk mkfs.vfat mkfs.ntfs partprobe; do
-    command -v "$cmd" >/dev/null 2>&1 || FALTA="$FALTA $cmd"
-done
+verificar() {
+    FALTA=""
+    for cmd in qemu-img qemu-nbd wimlib-imagex sgdisk sfdisk mkfs.vfat mkfs.ntfs partprobe; do
+        command -v "$cmd" >/dev/null 2>&1 || FALTA="$FALTA $cmd"
+    done
+    python3 -c 'import hivex' 2>/dev/null || FALTA="$FALTA python3-hivex"
+}
+
+PACOTES="qemu-utils wimtools gdisk dosfstools ntfs-3g parted util-linux fdisk python3-hivex"
+verificar
 if [ -n "$FALTA" ]; then
-    echo "[ERRO] Programas faltando:$FALTA"
-    echo "  Debian/Ubuntu: apt install qemu-utils wimtools gdisk dosfstools ntfs-3g parted util-linux"
-    exit 1
+    echo "Faltando:$FALTA"
+    command -v apt-get >/dev/null 2>&1 || erro "Instale manualmente: $PACOTES"
+    echo "Instalando (precisa de internet)..."
+    apt-get update
+    if ! apt-get install -y $PACOTES; then
+        # wimtools fica no repositorio universe
+        command -v add-apt-repository >/dev/null 2>&1 && add-apt-repository -y universe && apt-get update
+        apt-get install -y $PACOTES || erro "A instalacao falhou. Veja a mensagem acima."
+    fi
+    verificar
+    [ -n "$FALTA" ] && erro "Ainda faltando:$FALTA"
+    echo "Programas instalados."
+    echo
 fi
 
 # ------------------------------------------------------------------
 #  Finalizar um VHDX que deu erro no 1o boot
 # ------------------------------------------------------------------
-echo "  [1] Criar um VHDX novo"
-echo "  [2] Finalizar VHDX (depois que aparecer o erro no 1o boot)"
-read -r -p "Digite 1 ou 2: " ACAO
-if [ "$ACAO" = "2" ]; then
+# So para emergencia: bash este_script.sh --corrigir
+if [ "$1" = "--corrigir" ]; then
     python3 -c 'import hivex' 2>/dev/null || { echo "Instale: apt install python3-hivex"; exit 1; }
     shopt -s nullglob
     V=("$ROOT_DIR"/*.vhdx)
@@ -186,9 +225,9 @@ fi
 
 read -r -p "Tamanho em GB (Enter para 40 GB): " TAMANHO_GB
 [ -z "$TAMANHO_GB" ] && TAMANHO_GB=40
-if ! [[ "$TAMANHO_GB" =~ ^[0-9]+$ ]] || [ "$TAMANHO_GB" -lt 20 ]; then
+if ! [[ "$TAMANHO_GB" =~ ^[0-9]+$ ]] || [ "$TAMANHO_GB" -lt 12 ]; then
     VHD_PATH=""
-    echo "[ERRO] Tamanho invalido. Use um numero de GB igual ou maior que 20."
+    echo "[ERRO] Tamanho invalido. Use um numero de GB igual ou maior que 12."
     exit 1
 fi
 
@@ -354,7 +393,7 @@ fi
 echo
 echo "[5/5] Finalizando e desconectando o disco virtual..."
 cleanup
-trap - EXIT
+trap pausa EXIT
 
 echo
 echo "===================================================================="
