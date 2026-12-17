@@ -106,8 +106,10 @@ fi
 # ------------------------------------------------------------------
 #  Finalizar um VHDX que deu erro no 1o boot
 # ------------------------------------------------------------------
-# So para emergencia: bash este_script.sh --corrigir
-if [ "$1" = "--corrigir" ]; then
+echo "  [1] Criar um VHDX novo"
+echo "  [2] Finalizar VHDX (depois que aparecer o erro no 1o boot)"
+read -r -p "Digite 1 ou 2: " ACAO
+if [ "$ACAO" = "2" ] || [ "$1" = "--corrigir" ]; then
     python3 -c 'import hivex' 2>/dev/null || { echo "Instale: apt install python3-hivex"; exit 1; }
     shopt -s nullglob
     V=("$ROOT_DIR"/*.vhdx)
@@ -364,6 +366,7 @@ if ! wimlib-imagex apply "$WIM_FILE" "$INDEX" "$WIN_PART"; then
     [ $RC -ne 0 ] && erro "O wimlib encontrou um erro ao aplicar a imagem."
 fi
 
+
 # 8b. Tira a etapa do BCD do Specialize (falha 0xC000000F no Ventoy)
 mkdir -p "$WORK/fix"; ESP_MNT="$WORK/fix"
 mount -t ntfs-3g "$WIN_PART" "$WORK/fix" || erro "Nao consegui montar o NTFS."
@@ -399,4 +402,7 @@ echo
 echo "===================================================================="
 echo "  INSTALACAO DO WINDOWS NO VHDX CONCLUIDA."
 echo "  Reinicie o PC, abra o Ventoy e selecione: $VHD_NAME"
+echo "  1) Ligue pelo VHDX e espere aparecer o erro."
+echo "  2) Depois abra este script de novo e escolha a opcao 2."
+echo "  Usuario: Administrador, sem senha."
 echo "===================================================================="

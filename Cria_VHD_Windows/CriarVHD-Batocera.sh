@@ -30,8 +30,10 @@ if [ "${VHD_INNER:-}" != "1" ]; then
     BASE="$(findmnt -n -o TARGET -T "$SELF")"
     [ -d /media/Ventoy-Boot ] && BASE=/media/Ventoy-Boot
 
-    # So para emergencia: bash este_script.sh --corrigir
-    if [ "$1" = "--corrigir" ]; then
+    echo "  [1] Criar um VHDX novo"
+    echo "  [2] Finalizar VHDX (depois que aparecer o erro no 1o boot)"
+    read -r -p "Digite 1 ou 2: " ACAO
+    if [ "$ACAO" = "2" ] || [ "$1" = "--corrigir" ]; then
         cat > /tmp/arrumar_vhd.sh <<'FIM_ARRUMAR'
 #!/bin/bash
 # ArrumarVHD.sh - versao Batocera do ArrumarVHD.bat
@@ -50,12 +52,12 @@ if [ "${VHD_INNER:-}" != "1" ]; then
         curl -fL "$URL/$FILE" | tar xz -C "$CH" || { echo "[ERRO] Download falhou."; exit 1; }
     fi
     shopt -s nullglob nocaseglob
-    V=("$BASE"/*.vhdx)
+    mapfile -t V < <(find "$BASE" -type f -iname '*.vhdx' 2>/dev/null | sort)
     [ ${#V[@]} -eq 0 ] && { echo "Nenhum VHDX em $BASE"; exit 1; }
-    for i in "${!V[@]}"; do echo "  [$((i+1))] $(basename "${V[$i]}")"; done
+    for i in "${!V[@]}"; do echo "  [$((i+1))] ${V[$i]#$BASE/}"; done
     read -r -p "Numero do VHDX: " N
     [[ "$N" =~ ^[0-9]+$ ]] && [ "$N" -ge 1 ] && [ "$N" -le ${#V[@]} ] || { echo "Opcao invalida."; exit 1; }
-    NOME="$(basename "${V[$((N-1))]}")"
+    NOME="${V[$((N-1))]#$BASE/}"
 
     mkdir -p "$CH/dev" "$CH/proc" "$CH/sys" "$CH/work"
     cp /etc/resolv.conf "$CH/etc/resolv.conf" 2>/dev/null
@@ -446,6 +448,7 @@ else
     echo "Sem pasta Drivers com arquivos .inf ao lado da ISO; seguindo sem drivers extras."
 fi
 
+
 # 8c. EXPERIMENTAL: tira a etapa do BCD do Specialize (falha 0xC000000F no Ventoy)
 echo
 echo "Ajustando o Specialize.xml..."
@@ -502,4 +505,7 @@ sync
 echo
 echo "===================================================================="
 echo "  PRONTO. Reinicie o PC, abra o Ventoy e selecione: $VHD_NAME"
+echo "  1) Ligue pelo VHDX e espere aparecer o erro."
+echo "  2) Depois abra este script de novo e escolha a opcao 2."
+echo "  Usuario: Administrador, sem senha."
 echo "===================================================================="
