@@ -86,7 +86,7 @@ limpar() {
 }
 trap limpar EXIT
 trap 'exit 130' INT TERM HUP
-erro() { echo "[ERRO] $*"; echo "Confira o VHDX e a copia .bak antes de apagar algo."; exit 1; }
+erro() { echo "[ERRO] $*"; echo "Confira o VHDX antes de apagar algo."; exit 1; }
 
 apk add --no-cache qemu-img ntfs-3g util-linux python3 hivex py3-hivex >/dev/null || erro "Nao consegui instalar as ferramentas (internet?)."
 
@@ -153,8 +153,7 @@ FMT=dynamic
 [ "$(du -k "$VHD" | cut -f1)" -ge "$(( $(stat -c %s "$RAW") / 1024 ))" ] && FMT=fixed
 echo "Gravando o VHDX ($FMT)..."
 qemu-img convert -p -f raw -O vhdx -o subformat=$FMT "$RAW" "$NOVO" || erro "Falha ao gravar (falta de espaco?)."
-mv -f "$VHD" "$VHD.bak" && mv "$NOVO" "$VHD" || erro "Nao consegui substituir o VHDX."
-echo "Copia anterior guardada em $NOME.bak"
+mv -f "$NOVO" "$VHD" || erro "Nao consegui substituir o VHDX."
 sync
 echo "Terminado."
 FIM_ARRUMAR

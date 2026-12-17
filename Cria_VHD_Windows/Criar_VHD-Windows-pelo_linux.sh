@@ -116,7 +116,6 @@ if [ "$ACAO" = "2" ] || [ "$1" = "--corrigir" ]; then
     for i in "${!V[@]}"; do echo "  [$((i+1))] $(basename "${V[$i]}")"; done
     read -r -p "Numero do VHDX: " N
     [[ "$N" =~ ^[0-9]+$ ]] && [ "$N" -ge 1 ] && [ "$N" -le ${#V[@]} ] || { echo "Opcao invalida."; exit 1; }
-    cp --sparse=always "${V[$((N-1))]}" "${V[$((N-1))]}.bak" || { echo "[ERRO] Sem espaco para a copia de seguranca."; exit 1; }
     WORK="$(mktemp -d /tmp/criarvhd.XXXXXX)"; MNT="$WORK/win"; ESP_MNT="$MNT"; mkdir -p "$MNT"
     modprobe nbd max_part=16 2>/dev/null
     for n in /sys/block/nbd*; do
